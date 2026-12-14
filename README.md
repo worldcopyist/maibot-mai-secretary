@@ -408,7 +408,7 @@ WebUI ──── webui.json → assets/*.html
 
 ## 安装与验证
 
-本仓库是 MaiBot 的独立插件，不修改 MaiBot 主程序。将仓库放入 MaiBot `plugins/` 下的独立目录，按 `requirements.txt` 安装 Python 依赖，再通过 MaiBot 插件管理页启用并填写本机配置。最低版本以 `_manifest.json` 为准，目前是 MaiBot 1.3.7、插件 SDK 2.12.0。不要把 API Key 或服务器上的 `config.toml` 提交到 Git。升级时保留安装目录中的实际 `config.toml` 和 MaiBot 的 `data/plugins/worldcopyist.mai-secretary/` 数据目录。
+本仓库是 MaiBot 的独立插件，不修改 MaiBot 主程序。将仓库放入 MaiBot `plugins/` 下的独立目录，按 `requirements.txt` 安装 Python 依赖，再通过 MaiBot 插件管理页启用并填写本机配置。最低版本以 `_manifest.json` 为准，目前是 MaiBot 1.3.7、插件 SDK 2.12.0；已用 MaiBot 1.4.11、插件 SDK 2.24.0 验证兼容。不要把 API Key 或服务器上的 `config.toml` 提交到 Git。升级时保留安装目录中的实际 `config.toml` 和 MaiBot 的 `data/plugins/worldcopyist.mai-secretary/` 数据目录。
 
 本地检查：
 

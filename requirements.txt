@@ -1,7 +1,7 @@
 maibot-plugin-sdk>=2.12.0,<3
 pypdf>=6.16,<7
 httpx>=0.27,<1
-Pillow>=11,<13
+Pillow>=11,<14
 xlrd>=2.0,<3
 openpyxl>=3.1,<4
 tzdata>=2025.2; sys_platform == "win32"
