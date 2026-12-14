@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .adapter_compat import call_adapter_api
 from .group_admin import _accepted, _qq
 
 LOG = logging.getLogger(__name__)
@@ -238,10 +239,12 @@ class GroupModerationModule:
             return
         outcomes: list[str] = []
         if settings.moderation_recall:
-            adapter = settings.adapter_plugin_id.strip()
-            api = f"{adapter}.adapter.napcat.message.delete_msg" if adapter else "adapter.napcat.message.delete_msg"
             try:
-                _accepted(await self.plugin.ctx.api.call(api, message_id=int(candidate.message_id)))
+                _accepted(await call_adapter_api(
+                    self.plugin, "message.delete_msg",
+                    adapter_plugin_id=settings.adapter_plugin_id,
+                    message_id=int(candidate.message_id),
+                ))
                 outcomes.append("已撤回")
             except Exception as exc:  # noqa: BLE001 - report adapter failure and try the other action
                 outcomes.append(f"撤回失败：{str(exc)[:80]}")

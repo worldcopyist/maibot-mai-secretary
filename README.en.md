@@ -41,7 +41,7 @@ When both mood and proactive chat are enabled, the optional **affection after si
 | `proactive_chat.py` | Reschedules after the latest chat message, includes up to two hours of recent chat context, and reduces its send probability after unanswered messages until a user responds. | `[proactive]` |
 | `virtual_life.py` | Chooses one activity per time period and shares it across every chat stream, including after a restart. Editable random choices and fixed weekday activities remain available. MaiBot's own persona has priority. | `[virtual_life].*_choices`, `fixed_activities` |
 | `life_photo.py` | Lets MaiBot optionally share a first-person smartphone photo of what it sees during its current activity. Ordinary photos use a matching location sheet; only explicit selfies use the character reference. Global cooldown and daily cap; disabled until configured. | `secretary_share_life_photo`; `[life_photo]` |
-| `qzone.py` | Prepares an administrator-requested or scheduled QQ Space post from simulated life or allowlisted daily chat highlights. Optional first-person photo uses the life-photo budget. Calls NapCat's native `send_qzone_msg`; automatic posting is off by default. | `secretary_qzone_post`; `[qzone]` |
+| `qzone.py` | Prepares an administrator-requested or scheduled QQ Space post from simulated life or allowlisted daily chat highlights. Optional first-person photo uses the life-photo budget. Calls the QQ adapter's native `send_qzone_msg` (SnowLuma API first, legacy NapCat fallback); automatic posting is off by default. | `secretary_qzone_post`; `[qzone]` |
 
 | `mood.py` | Draws one shared mood per time period, influenced by activity and previous mood. Addressed chats can change it through a background model judgment. Confirmed anti-bullying events use a separate editable mood distribution. Each set of nine probabilities must total 100%. Owner, familiar, and stranger tiers express it with different intensity. Off by default. | `[mood]`; `secretary_feature_switch` |
 | `daily_report.py`, `daily_report_renderer.py` | Summarizes one chat stream's text on schedule or on an administrator's request. Local rendering places the text on a 9:16 Azure, classical letter-paper, or custom theme; no image generation model is required. | `secretary_generate_daily_report`; `[daily_report].theme` |
@@ -58,7 +58,7 @@ When both mood and proactive chat are enabled, the optional **affection after si
 | `voice_synthesis.py` (Voice module) | Experimental; reliability remains uncertain. Sends speech or singing when explicitly requested. The editable default VoiceDesign prompt avoids a fixed character, age, or gender and uses MaiBot's existing MiMo API key. | `secretary_speak`; `[voice_synthesis]` |
 | `message_debounce.py` | Merges closely spaced messages from the same real sender and optionally suppresses a stale private reply after a newer message arrives. | `[message_debounce]` |
 
-The required NapCat version, privacy allowlist and delivery checks are described in [the module guide](docs/qzone.md). The native API is documented by [NapCatQQ PR #1965](https://github.com/NapNeko/NapCatQQ/pull/1965).
+The required SnowLuma / NapCat client support, privacy allowlist and delivery checks are described in [the module guide](docs/qzone.md). The native API is documented by [NapCatQQ PR #1965](https://github.com/NapNeko/NapCatQQ/pull/1965).
 
 Posts can reflect the shared mood and summarize recorded activities from the current day. Configure daily posting and photo probabilities; automatic source selection defaults to 90% simulated life and 10% allowlisted chat highlights, falling back to life when the allowlist is empty. Automatic posting is off by default.
 
@@ -114,7 +114,9 @@ The avatar above is declared as `assets/icon.png` in `_manifest.json` for MaiBot
 
 ## Install and test
 
-This plugin runs through the MaiBot SDK without changing MaiBot's source code. It was tested on MaiBot 1.3.7 / plugin SDK 2.12.0 and on MaiBot 1.4.11 / plugin SDK 2.24.0; consult `_manifest.json` for declared bounds and capabilities. The repository's manifest version is `0.41.1`.
+This plugin runs through the MaiBot SDK without changing MaiBot's source code. It was tested on MaiBot 1.3.7 / plugin SDK 2.12.0 and on MaiBot 1.4.11 / plugin SDK 2.24.0, including the SnowLuma adapter 1.3.3; consult `_manifest.json` for declared bounds and capabilities. The repository's manifest version is `0.42.0`.
+
+**QQ adapter compatibility:** QQ-dependent modules probe the host API registry for `adapter.snowluma.*` first and fall back to the legacy `adapter.napcat.*` names when unavailable, without executing an action twice. Poke and group-join notices accept `snowluma_*`, `napcat_*`, and `onebot_*` field prefixes.
 
 Place this repository in its own directory under MaiBot's `plugins/` directory, install `requirements.txt` in MaiBot's Python environment, then enable the plugin and configure it in MaiBot WebUI. Preserve the installation's actual `config.toml` and `data/plugins/worldcopyist.mai-secretary/` when updating. Keep API keys out of Git. The default DeepSeek web module, daily scheduled report, follow-ups, and Blueberry budget alerts are off until configured. A proactive target list left empty sends no random messages.
 

@@ -1,4 +1,4 @@
-"""QQ poke interaction through MaiBot's own persona and NapCat's public API."""
+"""QQ poke interaction through MaiBot's own persona and the public QQ adapter API."""
 
 from __future__ import annotations
 
@@ -11,12 +11,18 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from .adapter_compat import (
+    call_adapter_api,
+    notice_payload,
+    notice_sub_type,
+    notice_type,
+)
 from .prompts import PERSONA_PRIORITY_PROMPT
 
 LOG = logging.getLogger(__name__)
-_API_POKE = "adapter.napcat.message.send_poke"
-_API_MEMBER = "adapter.napcat.group.get_group_member_info"
-_API_MEMBERS = "adapter.napcat.group.get_group_member_list"
+_API_POKE = "message.send_poke"
+_API_MEMBER = "group.get_group_member_info"
+_API_MEMBERS = "group.get_group_member_list"
 _RECENT_POKER_SECONDS = 300
 _STATE_KEEP_SECONDS = 3600
 
@@ -116,10 +122,6 @@ class PokeInteractionModule:
             if value[1] > time.time() - _RECENT_POKER_SECONDS
         }
 
-    def _api_name(self, short_name: str) -> str:
-        adapter = self.plugin.config.poke.adapter_plugin_id.strip()
-        return f"{adapter}.{short_name}" if adapter else short_name
-
     async def on_notice(self, message: dict[str, Any] | None) -> dict[str, str] | None:
         """Route QQ poke events without reusing the old plugin's reaction chain."""
         settings = self.plugin.config.poke
@@ -129,13 +131,10 @@ class PokeInteractionModule:
             return None
         info = message.get("message_info")
         additional = info.get("additional_config") if isinstance(info, dict) else None
-        if not isinstance(additional, dict) or (
-            additional.get("napcat_notice_type") != "notify"
-            or additional.get("napcat_notice_sub_type") != "poke"
-        ):
+        if notice_type(additional) != "notify" or notice_sub_type(additional) != "poke":
             return None
-        notice = additional.get("napcat_notice_payload")
-        if not isinstance(notice, dict):
+        notice = notice_payload(additional)
+        if not notice:
             return None
         bot_id = _positive_qq(notice.get("self_id") or message.get("account_id"))
         poker_id = _positive_qq(notice.get("user_id"))
@@ -283,7 +282,10 @@ class PokeInteractionModule:
             args: dict[str, int] = {"user_id": int(target_id)}
             if group_id:
                 args.update(group_id=int(group_id), target_id=int(target_id))
-            response = await self.plugin.ctx.api.call(self._api_name(_API_POKE), **args)
+            response = await call_adapter_api(
+                self.plugin, _API_POKE,
+                adapter_plugin_id=settings.adapter_plugin_id, **args,
+            )
             if not _poke_accepted(response):
                 raise RuntimeError("QQ 没有确认戳一戳已送达")
             self.last_sent[key] = now
@@ -356,15 +358,19 @@ class PokeInteractionModule:
             return recent[0]
         numeric = _positive_qq(target)
         if numeric:
-            response = await self.plugin.ctx.api.call(
-                self._api_name(_API_MEMBER), group_id=int(group_id), user_id=int(numeric), no_cache=True,
+            response = await call_adapter_api(
+                self.plugin, _API_MEMBER,
+                adapter_plugin_id=self.plugin.config.poke.adapter_plugin_id,
+                group_id=int(group_id), user_id=int(numeric), no_cache=True,
             )
             member = _api_result(response)
             if not isinstance(member, dict) or _positive_qq(member.get("user_id")) != numeric:
                 raise ValueError("这个 QQ 号不在当前群中")
             return numeric
-        response = await self.plugin.ctx.api.call(
-            self._api_name(_API_MEMBERS), group_id=int(group_id), no_cache=False,
+        response = await call_adapter_api(
+            self.plugin, _API_MEMBERS,
+            adapter_plugin_id=self.plugin.config.poke.adapter_plugin_id,
+            group_id=int(group_id), no_cache=False,
         )
         members = _api_result(response)
         if not isinstance(members, list):

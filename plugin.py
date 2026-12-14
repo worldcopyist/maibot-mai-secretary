@@ -270,7 +270,7 @@ class PokeSettings(PluginConfigBase):
     )
     adapter_plugin_id: str = Field(
         default="",
-        json_schema_extra={"label": "QQ Adapter Plugin ID", "hint": "Leave blank to automatically find public interfaces; fill in the exact plugin ID when there are multiple compatible adapters."},
+        json_schema_extra={"label": "QQ Adapter Plugin ID", "hint": "Leave blank to automatically find SnowLuma / legacy NapCat public interfaces; fill in the exact plugin ID when there are multiple compatible adapters."},
     )
 
 
@@ -291,7 +291,7 @@ class GroupAdminSettings(PluginConfigBase):
     moderation_mute: bool = Field(default=True, json_schema_extra={"label": "Auto-mute confirmed violations", "hint": "MaiBot needs to have group administrator privileges; group owners or group administrators will not be automatically banned."})
     moderation_mute_minutes: int = Field(default=10, ge=1, le=43200, json_schema_extra={"label": "Auto-Mute Duration (min)", "hint": "Used only when auto mute is on, range 1–43200 minutes."})
     moderation_sensitivity: int = Field(default=50, ge=0, le=100, json_schema_extra={"label": "Audit sensitivity (0–100)", "hint": "The higher the level, the easier it is to determine ambiguous illegal usage; clear harmless contexts such as normal questioning of relatives should never be punished.It is recommended to test from 50 first."})
-    adapter_plugin_id: str = Field(default="", json_schema_extra={"label": "QQ Adapter Plugin ID", "hint": "Leave blank to automatically call the registered NapCat exposed interface."})
+    adapter_plugin_id: str = Field(default="", json_schema_extra={"label": "QQ Adapter Plugin ID", "hint": "Leave blank to automatically call the SnowLuma or legacy NapCat adapter interface; fill in the exact plugin ID when multiple compatible adapters are enabled."})
 
     @field_validator("managed_group_ids")
     @classmethod

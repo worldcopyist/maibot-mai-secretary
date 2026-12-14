@@ -1,4 +1,4 @@
-"""Optional QQ Space posts through NapCat's native send_qzone_msg action."""
+"""Optional QQ Space posts through the QQ adapter's native send_qzone_msg action."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import httpx
 from maibot_sdk import Field, PluginConfigBase
 from pydantic import field_validator
 
+from .adapter_compat import call_adapter_api
 from .anti_bullying import normalize_admin_account
 from .daily_report import _message_text
 from .mood import MOODS
@@ -26,8 +27,8 @@ LOG = logging.getLogger(__name__)
 class QZoneSettings(PluginConfigBase):
     __ui_label__: ClassVar[str] = "QQ Space"
 
-    enabled: bool = Field(default=False, json_schema_extra={"label": "Enable QQ Space posting", "hint": "Requires a NapCat version with the native send_qzone_msg action. No separate QQ Space login is needed."})
-    automatic_enabled: bool = Field(default=False, json_schema_extra={"label": "Automatically post every day", "hint": "When enabled, post at the configured local time. NapCat must support QQ Space posts."})
+    enabled: bool = Field(default=False, json_schema_extra={"label": "Enable QQ Space posting", "hint": "Requires a SnowLuma or NapCat client with the native send_qzone_msg action. No separate QQ Space login is needed."})
+    automatic_enabled: bool = Field(default=False, json_schema_extra={"label": "Automatically post every day", "hint": "When enabled, post at the configured local time. The adapter's client must support QQ Space posts."})
     automatic_time: str = Field(default="20:30", json_schema_extra={"label": "Daily post time", "hint": "HH:MM in the plugin timezone."})
     automatic_source: str = Field(default="life", json_schema_extra={"label": "Legacy source setting", "choices": ["life", "daily"], "hint": "Retained for older configurations; automatic posts now use the source probability below."})
     post_probability: int = Field(default=70, ge=0, le=100, json_schema_extra={"label": "Daily posting probability (%)", "hint": "One random draw at the scheduled time; 0 never posts, 100 always posts."})
@@ -177,7 +178,7 @@ class QZoneModule:
             self.plugin._save_state()
             text, activity = await self._compose(record["source"], topic)
             image = await self._image(activity) if include_image else None
-            result = await self._napcat_publish(text, image)
+            result = await self._adapter_publish(text, image)
             record.update(status="published", tid=result["tid"], image=bool(image))
         except asyncio.CancelledError:
             record["status"] = "unknown"
@@ -257,7 +258,7 @@ class QZoneModule:
         async with httpx.AsyncClient(timeout=httpx.Timeout(240.0), follow_redirects=False) as client:
             return await self.plugin.life_photo._request_image(client, prompt, refs, settings)
 
-    async def _napcat_publish(self, text: str, image: bytes | None) -> dict[str, str]:
+    async def _adapter_publish(self, text: str, image: bytes | None) -> dict[str, str]:
         settings = self.plugin.config.qzone
         params = {
             "content": text,
@@ -265,15 +266,15 @@ class QZoneModule:
             "ugc_right": {"public": 1, "friends": 4, "private": 64}[settings.visibility],
             "target_uins": [],
         }
-        response = await self.plugin.ctx.api.call(
-            "adapter.napcat.action.call", action_name="send_qzone_msg", params=params,
+        response = await call_adapter_api(
+            self.plugin, "action.call", action_name="send_qzone_msg", params=params,
         )
         if not isinstance(response, dict) or response.get("success") is not True:
-            raise RuntimeError(f"NapCat 适配器调用失败：{str(response.get('error') if isinstance(response, dict) else '无响应')[:150]}")
+            raise RuntimeError(f"QQ 适配器调用失败：{str(response.get('error') if isinstance(response, dict) else '无响应')[:150]}")
         data = response.get("result")
         if not isinstance(data, dict) or str(data.get("status") or "").lower() != "ok" or data.get("retcode") != 0:
-            raise RuntimeError(f"NapCat 未确认 QQ 空间发布：{str(data.get('message') or data.get('wording') or data.get('retcode') if isinstance(data, dict) else '无有效回执')[:150]}")
+            raise RuntimeError(f"QQ 适配器未确认 QQ 空间发布：{str(data.get('message') or data.get('wording') or data.get('retcode') if isinstance(data, dict) else '无有效回执')[:150]}")
         tid = str((data.get("data") or {}).get("tid") or "")
         if not tid:
-            raise RuntimeError("NapCat 未返回说说编号，发布状态不确定")
+            raise RuntimeError("QQ 适配器未返回说说编号，发布状态不确定")
         return {"tid": tid}

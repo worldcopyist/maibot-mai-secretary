@@ -48,7 +48,7 @@
 12. **课表：**导入常见表格课表，在上课前可配置的分钟数提醒，并让麦麦查询已导入的课程；各校格式仍需预览核对。
 13. **QQ 空间：**管理员可要求麦麦发布当前模拟生活或授权聊天流的当日精华，也能在插件配置中设置每日发布时间；可选调用生图模块配第一人称生活照。默认关闭。
 
-QQ 空间直接调用 NapCat 的 `send_qzone_msg`，不需要单独扫码登录；服务器上的 NapCat 版本须包含该接口。安装与隐私白名单说明见 [QQ 空间模块文档](docs/qzone.md)，接口依据为 [NapCatQQ 官方合并记录](https://github.com/NapNeko/NapCatQQ/pull/1965)。
+QQ 空间通过当前 QQ 适配器调用 `send_qzone_msg`（优先 SnowLuma 适配器的 `adapter.snowluma.*`，兼容回退 `adapter.napcat.*`），不需要单独扫码登录；对端客户端（SnowLuma 或 NapCat）须包含该接口。安装与隐私白名单说明见 [QQ 空间模块文档](docs/qzone.md)，接口依据为 [NapCatQQ 官方合并记录](https://github.com/NapNeko/NapCatQQ/pull/1965)。
 
 空间文案结合当前心情，总结当天已经记录的模拟生活。自动发布可设置每天发布概率、模拟生活与聊天精华的来源比例和配图概率；默认来源比例为 90% 模拟生活、10% 白名单聊天精华，白名单为空时使用模拟生活。自动发布默认关闭。
 
@@ -144,7 +144,7 @@ poke_cooldown_seconds = 60
 max_pokes_per_hour = 6
 ```
 
-`reaction_probability` 决定被戳后是否反应；反应时按 `back_poke_probability` 决定是否先回戳。没有回戳时会请麦麦按人设回复或发表情；成功回戳后，再按 `reply_after_back_poke_probability` 决定是否追加一次回复。即使这次选择沉默，麦麦仍能看到被戳事件。实际 QQ 互动需要提供公开 `adapter.napcat.message.send_poke` 接口的适配器。若原有 Smart Poke 插件也在运行，应先确认小秘书可用，再关闭旧插件的 `[plugin].enabled`，否则同一通知可能触发两套反应；旧插件的其他设置无需删除。
+`reaction_probability` 决定被戳后是否反应；反应时按 `back_poke_probability` 决定是否先回戳。没有回戳时会请麦麦按人设回复或发表情；成功回戳后，再按 `reply_after_back_poke_probability` 决定是否追加一次回复。即使这次选择沉默，麦麦仍能看到被戳事件。实际 QQ 互动需要 SnowLuma 适配器（优先 `adapter.snowluma.*`，兼容回退 `adapter.napcat.*`）或旧 NapCat 适配器提供公开接口。若原有 Smart Poke 插件也在运行，应先确认小秘书可用，再关闭旧插件的 `[plugin].enabled`，否则同一通知可能触发两套反应；旧插件的其他设置无需删除。
 
 ### 日报主题与生成
 
@@ -406,9 +406,11 @@ WebUI ──── webui.json → assets/*.html
 
 新功能只需新增符合 `module_contract.py` 的模块、在 `plugin.py` 注册，并按需添加薄转发工具或 Hook。各模块可在配置页设置，已核验管理员也可通过 `secretary_feature_switch` 用自然语言开关模块和布尔子功能。前置开关、管理员权限、目标聊天流和 API Key 仍各自生效；开关打开不代表尚未填写的配置已经齐备。
 
+**QQ 适配器兼容：** 需要 QQ 适配器的功能先通过宿主 API 注册表探测 `adapter.snowluma.*`，可用时优先使用；不可用时回退旧的 `adapter.napcat.*` 名称，不会重复执行动作。戳一戳、入群等通知同时接受 `snowluma_*`、`napcat_*`、`onebot_*` 通知字段前缀。已用 MaiBot 1.4.11 + 插件 SDK 2.24.0 + SnowLuma 适配器 1.3.3 验证，旧版 NapCat 适配器路径保留向后兼容。
+
 ## 安装与验证
 
-本仓库是 MaiBot 的独立插件，不修改 MaiBot 主程序。将仓库放入 MaiBot `plugins/` 下的独立目录，按 `requirements.txt` 安装 Python 依赖，再通过 MaiBot 插件管理页启用并填写本机配置。最低版本以 `_manifest.json` 为准，目前是 MaiBot 1.3.7、插件 SDK 2.12.0；已用 MaiBot 1.4.11、插件 SDK 2.24.0 验证兼容。不要把 API Key 或服务器上的 `config.toml` 提交到 Git。升级时保留安装目录中的实际 `config.toml` 和 MaiBot 的 `data/plugins/worldcopyist.mai-secretary/` 数据目录。
+本仓库是 MaiBot 的独立插件，不修改 MaiBot 主程序。将仓库放入 MaiBot `plugins/` 下的独立目录，按 `requirements.txt` 安装 Python 依赖，再通过 MaiBot 插件管理页启用并填写本机配置。最低版本以 `_manifest.json` 为准，目前是 MaiBot 1.3.7、插件 SDK 2.12.0；已用 MaiBot 1.4.11、插件 SDK 2.24.0 与 SnowLuma 适配器 1.3.3 验证兼容。不要把 API Key 或服务器上的 `config.toml` 提交到 Git。升级时保留安装目录中的实际 `config.toml` 和 MaiBot 的 `data/plugins/worldcopyist.mai-secretary/` 数据目录。
 
 本地检查：
 

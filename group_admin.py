@@ -1,7 +1,7 @@
-"""QQ group administration through the public NapCat adapter API.
+"""QQ group administration through the public SnowLuma / legacy NapCat adapter API.
 
 All model tools bind to the current MaiBot stream and a verified human speaker.
-NapCat's inner status is checked separately from MaiBot's API wrapper status.
+The adapter's inner status is checked separately from MaiBot's API wrapper status.
 """
 
 from __future__ import annotations
@@ -11,8 +11,10 @@ import time
 from datetime import datetime
 from typing import Any
 
+from .adapter_compat import call_adapter_api, notice_payload, notice_type
+
 LOG = logging.getLogger(__name__)
-_API = "adapter.napcat.group."
+_API_PREFIX = "group."
 
 
 def _qq(value: Any) -> str:
@@ -46,9 +48,9 @@ def _pending_rows(data: Any) -> list[dict[str, Any]]:
     elif isinstance(data, dict):
         rows = data.get("join_requests") or data.get("joinRequests") or data.get("join_request") or []
     else:
-        raise TypeError("NapCat 没有返回可识别的加群申请列表")
+        raise TypeError("QQ 适配器没有返回可识别的加群申请列表")
     if not isinstance(rows, list):
-        raise TypeError("NapCat 加群申请列表格式不正确")
+        raise TypeError("QQ 适配器加群申请列表格式不正确")
     return [row for row in rows if isinstance(row, dict)]
 
 
@@ -95,10 +97,11 @@ class GroupAdminModule:
 
     async def _call(self, name: str, *, params: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         configured = self.plugin.config.group_admin.adapter_plugin_id.strip()
-        api = f"{configured}.{_API}{name}" if configured else f"{_API}{name}"
         if params is not None:
             kwargs["params"] = params
-        return await self.plugin.ctx.api.call(api, **kwargs)
+        return await call_adapter_api(
+            self.plugin, f"{_API_PREFIX}{name}", adapter_plugin_id=configured, **kwargs,
+        )
 
     async def _stream(self, kwargs: dict[str, Any]) -> dict[str, Any]:
         stream_id = str(kwargs.get("stream_id") or "").strip()
@@ -132,7 +135,7 @@ class GroupAdminModule:
             raise RuntimeError("无法核验麦麦在本群的身份")
         role = str(result.get("role") or "").lower()
         if role not in {"owner", "admin", "member"}:
-            raise RuntimeError("NapCat 没有返回可识别的群身份")
+            raise RuntimeError("QQ 适配器没有返回可识别的群身份")
         return role
 
     async def _preflight(self, kwargs: dict[str, Any], *, consume: bool, owner_only: bool = False) -> tuple[dict[str, Any], str]:
@@ -210,7 +213,7 @@ class GroupAdminModule:
                 else:
                     response = await self._call("set_group_admin", params={"group_id": int(group_id), "user_id": int(user_id), "enable": bool(enable)})
             _accepted(response)
-            return {"success": True, "content": f"QQ群 {group_id} 的 {action} 操作已由 NapCat 确认成功。"}
+            return {"success": True, "content": f"QQ群 {group_id} 的 {action} 操作已由 QQ 适配器确认成功。"}
         except (ValueError, RuntimeError, TypeError) as exc:
             return {"success": False, "error": str(exc)}
         except Exception:
@@ -273,7 +276,7 @@ class GroupAdminModule:
             _accepted(response)
             self.review_seen[f"{group_id}:{wanted}"] = time.time()
             self.plugin._save_state()
-            return {"success": True, "content": f"QQ群 {group_id} 的申请 {wanted} 已{'通过' if action == 'approve' else '拒绝'}，NapCat 已确认。"}
+            return {"success": True, "content": f"QQ群 {group_id} 的申请 {wanted} 已{'通过' if action == 'approve' else '拒绝'}，QQ 适配器已确认。"}
         except (ValueError, RuntimeError, TypeError) as exc:
             return {"success": False, "error": str(exc)}
         except Exception:
@@ -318,10 +321,10 @@ class GroupAdminModule:
             return
         info = message.get("message_info")
         extra = info.get("additional_config") if isinstance(info, dict) else None
-        if not isinstance(extra, dict) or extra.get("napcat_notice_type") != "group_increase":
+        if notice_type(extra) != "group_increase":
             return
-        payload = extra.get("napcat_notice_payload")
-        if not isinstance(payload, dict):
+        payload = notice_payload(extra)
+        if not payload:
             return
         group_id, user_id = _qq(payload.get("group_id")), _qq(payload.get("user_id"))
         bot_id = _qq(payload.get("self_id") or message.get("account_id"))
