@@ -260,6 +260,7 @@ class PokeInteractionModule:
             f"{action}把它当作轻松互动，结合此聊天流的最近对话自然回应。"
             f"{choices[mode]}不要调用 `secretary_poke`。"
             "不要提到插件或系统通知。"
+            "只回应一次，说完后安静等待；不要继续回复或引用自己刚发的消息。"
         )
         try:
             await self.plugin._trigger(
